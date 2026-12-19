@@ -16,17 +16,19 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(helmet());
 
-const allowed = (process.env.CLIENT_URL || "http://localhost:5173")
-  .split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-if (process.env.NODE_ENV !== "production") allowed.push("http://localhost:5173", "http://127.0.0.1:5173");
-
+// Accepts "https://site.vercel.app", with quotes, spaces, a trailing slash or a path, and keeps only the origin.
+const toOrigin = (value) => {
+  const cleaned = value.trim().replace(/^["']|["']$/g, "");
+  try { return new URL(cleaned).origin; } catch { return cleaned.replace(/\/+$/, ""); }
+};
+const allowed = (process.env.CLIENT_URL || "http://localhost:5173").split(",").map(toOrigin).filter(Boolean);
 app.use(cors({
   origin: (origin, cb) => cb(null, !origin || allowed.includes(origin)),
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
-const health = (_req, res) => res.json({ status: "ok", app: "HPTC Solar API" });
+const health = (_req, res) => res.json({ status: "ok", app: "HPTC Solar API", allowedOrigins: allowed });
 app.get("/", health);
 app.get("/api/health", health);
 
