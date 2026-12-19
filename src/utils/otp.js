@@ -35,6 +35,9 @@ export const isSmsMode = () => otpMode() === "sms";
  * Returns { devOtp } only for local console mode so the form can auto-fill it.
  */
 export async function deliverOtp({ mobile, email, otp }) {
+  // FREE mode: the OTP is returned to the browser and shown on screen.
+  if (otpMode() === "display") return { devOtp: otp };
+
   if (isSmsMode()) {
     await sendOtpSms(mobile, otp);
     return {};

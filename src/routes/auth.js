@@ -7,13 +7,13 @@ import {
   OTP_MAX_ATTEMPTS, OTP_RESEND_MS, OTP_TTL_MS,
   deliverOtp, generateOtp, hashOtp, maskEmail, otpMatches
 } from "../utils/otp.js";
-import { isEmailMode } from "../utils/mailer.js";
+import { isEmailMode, otpMode } from "../utils/mailer.js";
 import { isSmsMode } from "../utils/otp.js";
 
 const router = Router();
 
 // Lets the website know how OTPs are delivered (whether email is required at signup).
-router.get("/config", (_req, res) => res.json({ success: true, otpMode: isSmsMode() ? "sms" : isEmailMode() ? "email" : "console", emailRequired: isEmailMode() }));
+router.get("/config", (_req, res) => res.json({ success: true, otpMode: otpMode(), emailRequired: isEmailMode() }));
 
 const MOBILE_RE = /^[6-9]\d{9}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -35,8 +35,10 @@ async function issueOtp({ res, mobile, purpose, name, email }) {
   const otp = generateOtp();
   await Otp.findOneAndUpdate(
     { mobile, purpose },
-    { mobile, purpose, name, email, otpHash: hashOtp(mobile, purpose, otp), attempts: 0,
-      expiresAt: new Date(Date.now() + OTP_TTL_MS), lastSentAt: new Date() },
+    {
+      mobile, purpose, name, email, otpHash: hashOtp(mobile, purpose, otp), attempts: 0,
+      expiresAt: new Date(Date.now() + OTP_TTL_MS), lastSentAt: new Date()
+    },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
@@ -44,15 +46,16 @@ async function issueOtp({ res, mobile, purpose, name, email }) {
     const { devOtp } = await deliverOtp({ mobile, email, otp });
     return res.json({
       success: true,
-      message: isSmsMode() ? `OTP sent by SMS to +91 ${mobile.slice(0, 2)}******${mobile.slice(-2)}`
-        : isEmailMode() ? `OTP sent to ${maskEmail(email)}`
-        : "OTP generated. Check the server terminal.",
+      message: otpMode() === "display" ? "Your OTP is shown below."
+        : isSmsMode() ? `OTP sent by SMS to +91 ${mobile.slice(0, 2)}******${mobile.slice(-2)}`
+          : isEmailMode() ? `OTP sent to ${maskEmail(email)}`
+            : "OTP generated. Check the server terminal.",
       ...(devOtp ? { devOtp } : {})
     });
   } catch (error) {
     console.error("OTP delivery failed:", error.message);
     await Otp.deleteOne({ mobile, purpose });
-    return fail(res, 502, "We could not send the OTP right now. Please try again shortly.");
+    return res.status(502).json({ success: false, message: "We could not send the OTP right now. Please try again shortly.", reason: String(error.message || "").slice(0, 200) });
   }
 }
 

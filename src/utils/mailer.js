@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 
 let transporter;
 
-export const otpMode = () => (process.env.OTP_MODE || "display").toLowerCase();
+export const otpMode = () => (process.env.OTP_MODE || "display").trim().toLowerCase();
 export const isEmailMode = () => otpMode() === "email";
 
 function getTransporter() {
