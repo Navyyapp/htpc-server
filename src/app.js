@@ -28,7 +28,13 @@ app.use(cors({
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
-const health = (_req, res) => res.json({ status: "ok", app: "HPTC Solar API", allowedOrigins: allowed });
+// Shows which variables are loaded (true/false only, never the values) to make Vercel setup problems easy to spot.
+const ENV_NAMES = ["MONGODB_URI", "JWT_SECRET", "CLIENT_URL", "OTP_MODE", "NODE_ENV", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"];
+const health = (_req, res) => res.json({
+  status: "ok", app: "HPTC Solar API", allowedOrigins: allowed,
+  vercelEnv: process.env.VERCEL_ENV || "local",
+  envLoaded: Object.fromEntries(ENV_NAMES.map((k) => [k, Boolean(process.env[k])]))
+});
 app.get("/", health);
 app.get("/api/health", health);
 
