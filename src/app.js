@@ -37,7 +37,8 @@ app.use("/api", async (_req, res, next) => {
   try { await connectDB(); next(); }
   catch (error) {
     console.error("MongoDB connection failed:", error.message);
-    res.status(503).json({ success: false, message: "Database unavailable. Check MONGODB_URI and Atlas network access." });
+    const reason = String(error.message || "").replace(/mongodb(\+srv)?:\/\/[^\s]+/gi, "[uri hidden]").slice(0, 300);
+    res.status(503).json({ success: false, message: "Database unavailable. Check MONGODB_URI and Atlas network access.", reason });
   }
 });
 
